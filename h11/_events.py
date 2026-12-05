@@ -273,7 +273,7 @@ class Data(Event):
     .. attribute:: chunk_start
 
        A marker that indicates whether this data object is from the start of a
-       chunked transfer encoding chunk. This field is ignored when when a Data
+       chunked transfer encoding chunk. This field is ignored when a Data
        event is provided to :meth:`Connection.send`: it is only valid on
        events emitted from :meth:`Connection.next_event`. You probably
        shouldn't use this attribute at all; see
@@ -282,7 +282,7 @@ class Data(Event):
     .. attribute:: chunk_end
 
        A marker that indicates whether this data object is the last for a
-       given chunked transfer encoding chunk. This field is ignored when when
+       given chunked transfer encoding chunk. This field is ignored when
        a Data event is provided to :meth:`Connection.send`: it is only valid
        on events emitted from :meth:`Connection.next_event`. You probably
        shouldn't use this attribute at all; see
