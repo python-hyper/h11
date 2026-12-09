@@ -1,0 +1,4 @@
+When an illegal request line's protocol or version is specifically to
+blame, the ``LocalProtocolError`` message now says so, making it
+easier to tell the two apart without needing to inspect the raw
+request line yourself.
