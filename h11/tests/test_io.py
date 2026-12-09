@@ -529,6 +529,27 @@ def test_reject_garbage_after_request_line() -> None:
         tr(READERS[SERVER, SEND_RESPONSE], b"HTTP/1.0 200 OK\x00xxxx\r\n\r\n", None)
 
 
+def test_illegal_request_line_reason() -> None:
+    # A valid method and target, but no third (protocol) token at
+    # all: no specific reason can be determined.
+    with pytest.raises(LocalProtocolError) as excinfo:
+        tr(READERS[CLIENT, IDLE], b"GET /\r\n\r\n", None)
+    assert "illegal protocol" not in str(excinfo.value)
+    assert "illegal version" not in str(excinfo.value)
+
+    # A method and target that look fine, but the protocol token
+    # isn't "HTTP/".
+    with pytest.raises(LocalProtocolError) as excinfo:
+        tr(READERS[CLIENT, IDLE], b"GET / HTTPS/1.1\r\n\r\n", None)
+    assert "illegal request line, illegal protocol" in str(excinfo.value)
+
+    # A method, target, and "HTTP/" are all fine, but what follows
+    # "HTTP/" isn't a valid version number.
+    with pytest.raises(LocalProtocolError) as excinfo:
+        tr(READERS[CLIENT, IDLE], b"GET / HTTP/1\r\n\r\n", None)
+    assert "illegal request line, illegal version" in str(excinfo.value)
+
+
 def test_reject_garbage_after_response_line() -> None:
     with pytest.raises(LocalProtocolError):
         tr(

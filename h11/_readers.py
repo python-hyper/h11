@@ -19,7 +19,14 @@
 import re
 from typing import Any, Callable, Dict, Iterable, NoReturn, Optional, Tuple, Type, Union
 
-from ._abnf import chunk_header, header_field, request_line, status_line
+from ._abnf import (
+    chunk_header,
+    header_field,
+    method,
+    request_line,
+    request_target,
+    status_line,
+)
 from ._events import Data, EndOfMessage, InformationalResponse, Request, Response
 from ._receivebuffer import ReceiveBuffer
 from ._state import (
@@ -71,6 +78,32 @@ def _decode_header_lines(
 
 request_line_re = re.compile(request_line.encode("ascii"))
 
+# Used only to narrow down *why* a request line failed to match
+# request_line_re, for a more specific error message. Deliberately
+# not anchored at the end, so it still matches a prefix of an
+# otherwise-illegal line.
+method_and_target_re = re.compile(
+    "(?P<method>{method}) (?P<target>{request_target}) ".format(**globals()).encode(
+        "ascii"
+    )
+)
+
+
+def _illegal_request_line_reason(line: bytes) -> str:
+    # request_line_re already rejected this line; try to narrow down
+    # which part of it was the problem, for a clearer error message.
+    # Returns "" if we can't narrow it down further than that.
+    match = method_and_target_re.match(line)
+    if match is None:
+        return ""
+    rest = line[match.end() :]
+    if not rest.startswith(b"HTTP/"):
+        return ", illegal protocol"
+    # request_line_re already rejected the line as a whole, and the
+    # method, target, and "HTTP/" prefix all check out -- so by
+    # elimination, the version is what's left to blame.
+    return ", illegal version"
+
 
 def maybe_read_from_IDLE_client(buf: ReceiveBuffer) -> Optional[Request]:
     lines = buf.maybe_extract_lines()
@@ -80,9 +113,17 @@ def maybe_read_from_IDLE_client(buf: ReceiveBuffer) -> Optional[Request]:
         return None
     if not lines:
         raise LocalProtocolError("no request line received")
-    matches = validate(
-        request_line_re, lines[0], "illegal request line: {!r}", lines[0]
-    )
+    try:
+        matches = validate(
+            request_line_re, lines[0], "illegal request line: {!r}", lines[0]
+        )
+    except LocalProtocolError:
+        reason = _illegal_request_line_reason(lines[0])
+        if not reason:
+            raise
+        raise LocalProtocolError(
+            "illegal request line{}: {!r}".format(reason, lines[0])
+        ) from None
     return Request(
         headers=list(_decode_header_lines(lines[1:])), _parsed=True, **matches
     )
