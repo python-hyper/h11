@@ -76,6 +76,17 @@ def test_normalize_and_validate() -> None:
         normalize_and_validate([("Content-Length", "1 , 1,2")])
     with pytest.raises(LocalProtocolError):
         normalize_and_validate([("Content-Length", "1" * 21)])  # 1 billion TB
+    # RFC 9110 §5.6.1.2: recipients MUST ignore empty list elements.
+    assert normalize_and_validate([("Content-Length", "5,")]) == [
+        (b"content-length", b"5")
+    ]
+    assert normalize_and_validate([("Content-Length", "5,,5")]) == [
+        (b"content-length", b"5")
+    ]
+    with pytest.raises(LocalProtocolError):
+        normalize_and_validate([("Content-Length", ",")])
+    with pytest.raises(LocalProtocolError):
+        normalize_and_validate([("Content-Length", "5,,6")])
 
     # transfer-encoding
     assert normalize_and_validate([("Transfer-Encoding", "chunked")]) == [
@@ -84,6 +95,18 @@ def test_normalize_and_validate() -> None:
     assert normalize_and_validate([("Transfer-Encoding", "cHuNkEd")]) == [
         (b"transfer-encoding", b"chunked")
     ]
+    # Empty list elements are ignored here too (RFC 9110 §5.6.1.2), but
+    # chunked must still appear exactly once.
+    assert normalize_and_validate([("Transfer-Encoding", "chunked,")]) == [
+        (b"transfer-encoding", b"chunked")
+    ]
+    assert normalize_and_validate([("Transfer-Encoding", ", chunked")]) == [
+        (b"transfer-encoding", b"chunked")
+    ]
+    with pytest.raises(LocalProtocolError):
+        normalize_and_validate([("Transfer-Encoding", "chunked,chunked")])
+    with pytest.raises(LocalProtocolError):
+        normalize_and_validate([("Transfer-Encoding", ",")])
     with pytest.raises(LocalProtocolError) as excinfo:
         normalize_and_validate([("Transfer-Encoding", "gzip")])
     assert excinfo.value.error_status_hint == 501  # Not Implemented
