@@ -501,18 +501,15 @@ class Connection:
                 raise
 
     @overload
-    def send(self, event: ConnectionClosed) -> None:
-        ...
+    def send(self, event: ConnectionClosed) -> None: ...
 
     @overload
     def send(
         self, event: Union[Request, InformationalResponse, Response, Data, EndOfMessage]
-    ) -> bytes:
-        ...
+    ) -> bytes: ...
 
     @overload
-    def send(self, event: Event) -> Optional[bytes]:
-        ...
+    def send(self, event: Event) -> Optional[bytes]: ...
 
     def send(self, event: Event) -> Optional[bytes]:
         """Convert a high-level event into bytes that can be sent to the peer,
@@ -615,6 +612,14 @@ class Connection:
         method_for_choosing_headers = cast(bytes, self._request_method)
         if method_for_choosing_headers == b"HEAD":
             method_for_choosing_headers = b"GET"
+        if response.status_code == 204:
+            # A 204 response has no body, so it must not carry headers that
+            # describe one:
+            # https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6 and
+            # https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1
+            headers = set_comma_header(headers, b"content-length", [])
+            headers = set_comma_header(headers, b"transfer-encoding", [])
+
         framing_type, _ = _body_framing(method_for_choosing_headers, response)
         if framing_type in ("chunked", "http/1.0"):
             # This response has a body of unknown length.
