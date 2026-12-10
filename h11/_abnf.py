@@ -118,10 +118,10 @@ HEXDIG = r"[0-9A-Fa-f]"
 chunk_size = r"({HEXDIG}){{1,20}}".format(**globals())
 # Actually
 #
-#     chunk-ext      = *( ";" chunk-ext-name [ "=" chunk-ext-val ] )
+#     chunk-ext      = *( BWS ";" BWS chunk-ext-name [ BWS "=" BWS chunk-ext-val ] )
 #
 # but we aren't parsing the things so we don't really care.
-chunk_ext = r";.*"
+chunk_ext = OWS + r";.*"
 chunk_header = (
     r"(?P<chunk_size>{chunk_size})"
     r"(?P<chunk_ext>{chunk_ext})?"
