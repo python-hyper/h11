@@ -1,1 +1,1 @@
-A 204 response is no longer sent with a ``Content-Length`` or ``Transfer-Encoding`` header, since such a response never has a body.
+Framing headers (``Content-Length`` and ``Transfer-Encoding``) are no longer sent on a ``1xx`` or ``204`` response, since such a response never has a body.
