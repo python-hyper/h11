@@ -443,6 +443,10 @@ def test_ChunkedReader() -> None:
     # refuses garbage in the chunk count
     t_body_reader(ChunkedReader, b"10\x00\r\nxxx", [LocalProtocolError])
 
+    # whitespace after the chunk size must still introduce an extension
+    # (BWS ";") or end the header; other garbage is refused.
+    t_body_reader(ChunkedReader, b"5 garbage\r\nxxxxx", [LocalProtocolError])
+
     # handles (and discards) "chunk extensions" omg wtf
     t_body_reader(
         ChunkedReader,
@@ -451,6 +455,14 @@ def test_ChunkedReader() -> None:
         + b"\r\n"
         + b'0; random="junk"; some=more; canbe=lonnnnngg\r\n\r\n',
         [Data(data=b"xxxxx"), EndOfMessage()],
+    )
+
+    # RFC 9112 §7.1.1 allows bad whitespace (BWS) before the ";" introducing a
+    # chunk extension, and recipients must ignore unrecognized extensions.
+    t_body_reader(
+        ChunkedReader,
+        b"5 ;foo=bar\r\n" + b"hello" + b"\r\n" + b'0\t; random="junk"\r\n\r\n',
+        [Data(data=b"hello"), EndOfMessage()],
     )
 
     t_body_reader(
