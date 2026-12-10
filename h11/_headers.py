@@ -170,7 +170,11 @@ def normalize_and_validate(
         raw_name = name
         name = name.lower()
         if name == b"content-length":
-            lengths = {length.strip() for length in value.split(b",")}
+            # Empty list elements are ignored (RFC 9110 §5.6.1.2); a value
+            # with no elements at all is still bad Content-Length.
+            lengths = {length.strip() for length in value.split(b",") if length.strip()}
+            if not lengths:
+                raise LocalProtocolError("bad Content-Length")
             if len(lengths) != 1:
                 raise LocalProtocolError("conflicting Content-Length headers")
             value = lengths.pop()
@@ -193,12 +197,17 @@ def normalize_and_validate(
                 )
             # "All transfer-coding names are case-insensitive"
             # -- https://tools.ietf.org/html/rfc7230#section-4
-            value = value.lower()
-            if value != b"chunked":
+            # Empty list elements are ignored (RFC 9110 §5.6.1.2), but
+            # chunked must still be the only transfer coding present.
+            codings = [
+                coding.strip() for coding in value.lower().split(b",") if coding.strip()
+            ]
+            if codings != [b"chunked"]:
                 raise LocalProtocolError(
                     "Only Transfer-Encoding: chunked is supported",
                     error_status_hint=501,
                 )
+            value = b"chunked"
             saw_transfer_encoding = True
             new_headers.append((raw_name, name, value))
         else:
