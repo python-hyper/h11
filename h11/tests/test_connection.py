@@ -291,6 +291,52 @@ def test_server_talking_to_http10_client() -> None:
     assert receive_and_get(c, b"") == [ConnectionClosed()]
 
 
+def test_server_must_close_after_dual_framed_request() -> None:
+    # RFC 9112 §6.1: a server MUST close the connection after responding to
+    # a request that contains both Content-Length and Transfer-Encoding.
+    c = Connection(SERVER)
+    assert receive_and_get(
+        c,
+        b"POST / HTTP/1.1\r\n"
+        b"Host: a\r\n"
+        b"Content-Length: 4\r\n"
+        b"Transfer-Encoding: chunked\r\n"
+        b"\r\n"
+        b"0\r\n\r\n",
+    ) == [
+        Request(
+            method="POST",
+            target="/",
+            headers=[
+                ("Host", "a"),
+                ("Content-Length", "4"),
+                ("Transfer-Encoding", "chunked"),
+            ],
+        ),
+        EndOfMessage(),
+    ]
+    assert c.their_state is MUST_CLOSE
+    assert (
+        c.send(Response(status_code=200, headers=[("Content-Length", "0")]))
+        == b"HTTP/1.1 200 \r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    )
+    assert c.send(EndOfMessage()) == b""
+    assert c.our_state is MUST_CLOSE
+    with pytest.raises(LocalProtocolError):
+        c.start_next_cycle()
+
+    # A request with only Transfer-Encoding remains reusable.
+    c = Connection(SERVER)
+    receive_and_get(
+        c,
+        b"POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+    )
+    assert c.their_state is DONE
+    c.send(Response(status_code=200, headers=[("Content-Length", "0")]))
+    c.send(EndOfMessage())
+    c.start_next_cycle()
+
+
 def test_automatic_transfer_encoding_in_response() -> None:
     # Check that in responses, the user can specify either Transfer-Encoding:
     # chunked or no framing at all, and in both cases we automatically select
