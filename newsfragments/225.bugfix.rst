@@ -1,0 +1,1 @@
+A 204 response is no longer sent with a ``Content-Length`` or ``Transfer-Encoding`` header, since such a response never has a body.
