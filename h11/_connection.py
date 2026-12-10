@@ -86,15 +86,6 @@ DEFAULT_MAX_INCOMPLETE_EVENT_SIZE = 16 * 1024
 # our rule is:
 # - If someone says Connection: close, we will close
 # - If someone uses HTTP/1.0, we will close.
-def _without_framing_headers(headers: Headers) -> Headers:
-    # Responses that never have a body must not carry headers that describe
-    # one:
-    # https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6 and
-    # https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1
-    headers = set_comma_header(headers, b"content-length", [])
-    return set_comma_header(headers, b"transfer-encoding", [])
-
-
 def _keep_alive(event: Union[Request, Response]) -> bool:
     connection = get_comma_header(event.headers, b"connection")
     if b"close" in connection:
@@ -102,6 +93,15 @@ def _keep_alive(event: Union[Request, Response]) -> bool:
     if getattr(event, "http_version", b"1.1") < b"1.1":
         return False
     return True
+
+
+def _without_framing_headers(headers: Headers) -> Headers:
+    # Responses that never have a body must not carry headers that describe
+    # one:
+    # https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6 and
+    # https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1
+    headers = set_comma_header(headers, b"content-length", [])
+    return set_comma_header(headers, b"transfer-encoding", [])
 
 
 def _body_framing(
