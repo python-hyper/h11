@@ -1,0 +1,1 @@
+A server now closes the connection after responding to a request carrying both Content-Length and Transfer-Encoding, as required by RFC 9112 section 6.1.
