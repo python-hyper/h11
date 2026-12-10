@@ -1137,6 +1137,30 @@ def test_204_response_is_sent_without_framing_headers() -> None:
     assert data == b"HTTP/1.1 204 \r\n\r\n"
 
 
+# A 1xx response has no body either, so it gets the same treatment.
+@pytest.mark.parametrize("status_code", [100, 103])
+def test_informational_response_is_sent_without_framing_headers(
+    status_code: int,
+) -> None:
+    c = Connection(SERVER)
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a.com\r\n\r\n")
+    assert get_all_events(c)[-1] == EndOfMessage()
+
+    data = c.send(
+        InformationalResponse(
+            status_code=status_code,
+            headers=[
+                ("link", "</style.css>; rel=preload"),
+                ("content-length", "5"),
+                ("transfer-encoding", "chunked"),
+            ],
+        )
+    )
+
+    expected = f"HTTP/1.1 {status_code} \r\nlink: </style.css>; rel=preload\r\n\r\n"
+    assert data == expected.encode()
+
+
 # ... but a Content-Length on a 304 or a 200 describes a representation and has
 # to be kept.
 @pytest.mark.parametrize("status_code", [200, 304])
