@@ -336,6 +336,75 @@ def test_server_must_close_after_dual_framed_request() -> None:
     c.send(EndOfMessage())
     c.start_next_cycle()
 
+    # An explicit Connection: keep-alive does not override the rule.
+    c = Connection(SERVER)
+    receive_and_get(
+        c,
+        b"POST / HTTP/1.1\r\n"
+        b"Host: a\r\n"
+        b"Connection: keep-alive\r\n"
+        b"Content-Length: 4\r\n"
+        b"Transfer-Encoding: chunked\r\n"
+        b"\r\n"
+        b"0\r\n\r\n",
+    )
+    assert c.their_state is MUST_CLOSE
+
+
+def test_dual_framed_request_rejects_trailing_bytes() -> None:
+    # Bytes that follow a dual-framed request are not parsed as a second
+    # request: the MUST_CLOSE state turns them into a protocol error, the same
+    # way trailing bytes after a Connection: close request already were.
+    dual = (
+        b"POST /smuggled HTTP/1.1\r\n"
+        b"Host: a\r\n"
+        b"Content-Length: 4\r\n"
+        b"Transfer-Encoding: chunked\r\n"
+        b"\r\n"
+        b"0\r\n\r\n"
+    )
+    smuggled = b"GET /victim HTTP/1.1\r\nHost: a\r\n\r\n"
+
+    # Both requests in one receive_data(): only the first one comes out.
+    c = Connection(SERVER)
+    c.receive_data(dual + smuggled)
+    assert c.next_event() == Request(
+        method="POST",
+        target="/smuggled",
+        headers=[
+            ("Host", "a"),
+            ("Content-Length", "4"),
+            ("Transfer-Encoding", "chunked"),
+        ],
+    )
+    assert c.next_event() == EndOfMessage()
+    with pytest.raises(RemoteProtocolError) as excinfo:
+        c.next_event()
+    assert "Got data when expecting EOF" in str(excinfo.value)
+    assert c.their_state is ERROR
+
+    # The second request arriving after the response is treated the same way.
+    c = Connection(SERVER)
+    assert receive_and_get(c, dual) == [
+        Request(
+            method="POST",
+            target="/smuggled",
+            headers=[
+                ("Host", "a"),
+                ("Content-Length", "4"),
+                ("Transfer-Encoding", "chunked"),
+            ],
+        ),
+        EndOfMessage(),
+    ]
+    c.send(Response(status_code=200, headers=[("Content-Length", "0")]))
+    c.send(EndOfMessage())
+    c.receive_data(smuggled)
+    with pytest.raises(RemoteProtocolError) as excinfo:
+        c.next_event()
+    assert "Got data when expecting EOF" in str(excinfo.value)
+    assert c.their_state is ERROR
+
 
 def test_automatic_transfer_encoding_in_response() -> None:
     # Check that in responses, the user can specify either Transfer-Encoding:
