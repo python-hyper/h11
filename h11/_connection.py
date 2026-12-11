@@ -302,8 +302,19 @@ class Connection:
         # shows up on a 1xx InformationalResponse. I think the idea is that
         # this is not supposed to happen. In any case, if it does happen, we
         # ignore it.
-        if type(event) in (Request, Response) and not _keep_alive(
-            cast(Union[Request, Response], event)
+        # RFC 9112 §6.1: a server MUST close the connection after responding
+        # to a request that contains both Content-Length and
+        # Transfer-Encoding, even though Transfer-Encoding wins for framing.
+        dual_framed_request = (
+            role is self.their_role
+            and self.our_role is SERVER
+            and type(event) is Request
+            and bool(get_comma_header(event.headers, b"content-length"))
+            and bool(get_comma_header(event.headers, b"transfer-encoding"))
+        )
+        if type(event) in (Request, Response) and (
+            not _keep_alive(cast(Union[Request, Response], event))
+            or dual_framed_request
         ):
             self._cstate.process_keep_alive_disabled()
 

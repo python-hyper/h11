@@ -1,0 +1,1 @@
+A server now closes the connection after responding to a request carrying both Content-Length and Transfer-Encoding, as required by RFC 9112 section 6.1. Bytes that follow such a request are no longer parsed as another request: they raise ``RemoteProtocolError``, the same way trailing bytes after a ``Connection: close`` request already did.
