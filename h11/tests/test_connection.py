@@ -1118,3 +1118,77 @@ def test_special_exceptions_for_lost_connection_in_message_body() -> None:
     with pytest.raises(RemoteProtocolError) as excinfo:
         c.next_event()
     assert "incomplete chunked read" in str(excinfo.value)
+
+
+# A 204 response has no body, so it must not be sent with headers that describe
+# one: https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6
+def test_204_response_is_sent_without_framing_headers() -> None:
+    c = Connection(SERVER)
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a.com\r\n\r\n")
+    assert get_all_events(c)[-1] == EndOfMessage()
+
+    data = c.send(
+        Response(
+            status_code=204,
+            headers=[("content-length", "5"), ("transfer-encoding", "chunked")],
+        )
+    )
+
+    assert data == b"HTTP/1.1 204 \r\n\r\n"
+
+
+# A 1xx response has no body either, so it gets the same treatment.
+@pytest.mark.parametrize("status_code", [100, 103])
+def test_informational_response_is_sent_without_framing_headers(
+    status_code: int,
+) -> None:
+    c = Connection(SERVER)
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a.com\r\n\r\n")
+    assert get_all_events(c)[-1] == EndOfMessage()
+
+    data = c.send(
+        InformationalResponse(
+            status_code=status_code,
+            headers=[
+                ("link", "</style.css>; rel=preload"),
+                ("content-length", "5"),
+                ("transfer-encoding", "chunked"),
+            ],
+        )
+    )
+
+    expected = f"HTTP/1.1 {status_code} \r\nlink: </style.css>; rel=preload\r\n\r\n"
+    assert data == expected.encode()
+
+
+# Everything else on the response is carried over as given, so a reason phrase
+# set by the caller is not lost when the framing headers are dropped.
+def test_informational_response_keeps_its_reason_phrase() -> None:
+    c = Connection(SERVER)
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a.com\r\n\r\n")
+    assert get_all_events(c)[-1] == EndOfMessage()
+
+    data = c.send(
+        InformationalResponse(
+            status_code=103,
+            headers=[("link", "</style.css>; rel=preload")],
+            reason=b"Early Hints",
+        )
+    )
+
+    assert data == (
+        b"HTTP/1.1 103 Early Hints\r\nlink: </style.css>; rel=preload\r\n\r\n"
+    )
+
+
+# ... but a Content-Length on a 304 or a 200 describes a representation and has
+# to be kept.
+@pytest.mark.parametrize("status_code", [200, 304])
+def test_other_responses_keep_their_content_length(status_code: int) -> None:
+    c = Connection(SERVER)
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a.com\r\n\r\n")
+    assert get_all_events(c)[-1] == EndOfMessage()
+
+    data = c.send(Response(status_code=status_code, headers=[("content-length", "5")]))
+
+    assert b"content-length: 5\r\n" in data.lower()

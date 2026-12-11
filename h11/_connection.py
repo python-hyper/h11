@@ -22,7 +22,12 @@ from ._events import (
     Request,
     Response,
 )
-from ._headers import get_comma_header, has_expect_100_continue, set_comma_header
+from ._headers import (
+    get_comma_header,
+    has_expect_100_continue,
+    Headers,
+    set_comma_header,
+)
 from ._readers import READERS, ReadersType
 from ._receivebuffer import ReceiveBuffer
 from ._state import (
@@ -88,6 +93,15 @@ def _keep_alive(event: Union[Request, Response]) -> bool:
     if getattr(event, "http_version", b"1.1") < b"1.1":
         return False
     return True
+
+
+def _without_framing_headers(headers: Headers) -> Headers:
+    # Responses that never have a body must not carry headers that describe
+    # one:
+    # https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6 and
+    # https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1
+    headers = set_comma_header(headers, b"content-length", [])
+    return set_comma_header(headers, b"transfer-encoding", [])
 
 
 def _body_framing(
@@ -554,6 +568,8 @@ class Connection:
         try:
             if type(event) is Response:
                 event = self._clean_up_response_headers_for_sending(event)
+            elif type(event) is InformationalResponse:
+                event = self._clean_up_informational_response_headers(event)
             # We want to call _process_event before calling the writer,
             # because if someone tries to do something invalid then this will
             # give a sensible error message, while our writers all just assume
@@ -599,6 +615,19 @@ class Connection:
     # This function's *only* responsibility is making sure headers are set up
     # right -- everything downstream just looks at the headers. There are no
     # side channels.
+    def _clean_up_informational_response_headers(
+        self, response: InformationalResponse
+    ) -> InformationalResponse:
+        # A 1xx response has no body either, so the same rules apply:
+        # https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6 and
+        # https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1
+        return InformationalResponse(
+            status_code=response.status_code,
+            headers=_without_framing_headers(response.headers),
+            http_version=response.http_version,
+            reason=response.reason,
+        )
+
     def _clean_up_response_headers_for_sending(self, response: Response) -> Response:
         assert type(response) is Response
 
@@ -615,6 +644,13 @@ class Connection:
         method_for_choosing_headers = cast(bytes, self._request_method)
         if method_for_choosing_headers == b"HEAD":
             method_for_choosing_headers = b"GET"
+        if response.status_code == 204:
+            # A 204 response has no body, so it must not carry headers that
+            # describe one:
+            # https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6 and
+            # https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1
+            headers = _without_framing_headers(headers)
+
         framing_type, _ = _body_framing(method_for_choosing_headers, response)
         if framing_type in ("chunked", "http/1.0"):
             # This response has a body of unknown length.
