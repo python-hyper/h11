@@ -624,6 +624,8 @@ class Connection:
         return InformationalResponse(
             status_code=response.status_code,
             headers=_without_framing_headers(response.headers),
+            http_version=response.http_version,
+            reason=response.reason,
         )
 
     def _clean_up_response_headers_for_sending(self, response: Response) -> Response:
