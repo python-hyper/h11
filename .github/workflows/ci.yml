@@ -37,7 +37,6 @@ jobs:
         allow-prereleases: true
     - name: Install tox
       run: |
-        python -m pip install --upgrade pip setuptools
         pip install --upgrade tox tox-gh-actions
     - name: Initialize tox envs
       run: |
