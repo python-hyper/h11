@@ -8,19 +8,26 @@ on:
 
 jobs:
   tox:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.runner-vm-os }}
     strategy:
       max-parallel: 7
       matrix:
         python-version:
-        - 3.8
-        - 3.9
         - "3.10"
         - "3.11"
         - "3.12"
         - "3.13"
         - pypy-3.9
         - pypy-3.10
+        runner-vm-os:
+        - ubuntu-26.04
+        include:
+        # NOTE: `setup-python` has no Python 3.8 and 3.9 builds for
+        # NOTE: Ubuntu 26.04, so these run on the last image that has them.
+        - python-version: 3.8
+          runner-vm-os: ubuntu-24.04
+        - python-version: 3.9
+          runner-vm-os: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
