@@ -83,9 +83,7 @@ request_line_re = re.compile(request_line.encode("ascii"))
 # not anchored at the end, so it still matches a prefix of an
 # otherwise-illegal line.
 method_and_target_re = re.compile(
-    "(?P<method>{method}) (?P<target>{request_target}) ".format(**globals()).encode(
-        "ascii"
-    )
+    f"(?P<method>{method}) (?P<target>{request_target}) ".encode("ascii")
 )
 
 
@@ -122,7 +120,7 @@ def maybe_read_from_IDLE_client(buf: ReceiveBuffer) -> Optional[Request]:
         if not reason:
             raise
         raise LocalProtocolError(
-            "illegal request line{}: {!r}".format(reason, lines[0])
+            f"illegal request line{reason}: {lines[0]!r}"
         ) from None
     return Request(
         headers=list(_decode_header_lines(lines[1:])), _parsed=True, **matches
