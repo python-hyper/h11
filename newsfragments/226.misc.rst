@@ -1,0 +1,2 @@
+The packaging metadata has been migrated from :file:`setup.py` to
+the :pep:`621` ``[project]`` table in :file:`pyproject.toml`.
