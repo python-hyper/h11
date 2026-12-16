@@ -529,6 +529,26 @@ def test_reject_garbage_after_request_line() -> None:
         tr(READERS[SERVER, SEND_RESPONSE], b"HTTP/1.0 200 OK\x00xxxx\r\n\r\n", None)
 
 
+@pytest.mark.parametrize(
+    ("line", "match"),
+    (
+        # A valid method and target, but no third (protocol) token at
+        # all: no specific reason can be determined.
+        (b"GET /\r\n\r\n", r"illegal request line: "),
+        # A method and target that look fine, but the protocol token
+        # isn't "HTTP/".
+        (b"GET / HTTPS/1.1\r\n\r\n", r"illegal request line, illegal protocol: "),
+        # A method, target, and "HTTP/" are all fine, but what follows
+        # "HTTP/" isn't a valid version number.
+        (b"GET / HTTP/1\r\n\r\n", r"illegal request line, illegal version: "),
+    ),
+    ids=("reason_undetermined", "illegal_protocol", "illegal_version"),
+)
+def test_illegal_request_line_reason(line: bytes, match: str) -> None:
+    with pytest.raises(LocalProtocolError, match=match):
+        tr(READERS[CLIENT, IDLE], line, None)
+
+
 def test_reject_garbage_after_response_line() -> None:
     with pytest.raises(LocalProtocolError):
         tr(
