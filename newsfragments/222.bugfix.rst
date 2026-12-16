@@ -1,0 +1,1 @@
+Accept bad whitespace before the ";" introducing a chunk extension, per RFC 9112 section 7.1.1.
