@@ -305,10 +305,16 @@ class ConnectionState:
         try:
             new_state = EVENT_TRIGGERED_TRANSITIONS[role][state][event_type]
         except KeyError:
-            event_type = cast(Type[Event], event_type)
+            # Some event types are tuples, like (Request, CLIENT) or
+            # (Response, _SWITCH_CONNECT); they have no __name__, so name
+            # the event class they wrap instead.
+            if isinstance(event_type, tuple):
+                event_name = event_type[0].__name__
+            else:
+                event_name = cast(Type[Event], event_type).__name__
             raise LocalProtocolError(
                 "can't handle event type {} when role={} and state={}".format(
-                    event_type.__name__, role, self.states[role]
+                    event_name, role, self.states[role]
                 )
             ) from None
         self.states[role] = new_state

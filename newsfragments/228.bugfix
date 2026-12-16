@@ -1,0 +1,1 @@
+Fixed illegal state transitions involving protocol-switch events (for example sending a ``101`` response twice, accepting a ``CONNECT`` request twice, or receiving a request after an early response) raising a raw ``AttributeError`` instead of the documented ``LocalProtocolError`` / ``RemoteProtocolError``.

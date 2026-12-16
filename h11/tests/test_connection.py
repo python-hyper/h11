@@ -821,6 +821,55 @@ def test_close_different_states() -> None:
         p.conn[SERVER].next_event()
 
 
+def test_illegal_tuple_events_raise_protocol_errors() -> None:
+    # Some event types are represented internally as tuples, e.g.
+    # (InformationalResponse, _SWITCH_UPGRADE) or (Request, CLIENT).
+    # Illegal transitions involving them used to escape as a raw
+    # AttributeError when the error message was formatted, instead of
+    # the documented LocalProtocolError / RemoteProtocolError.
+
+    # Sending a 101 twice
+    c = Connection(SERVER)
+    c.receive_data(
+        b"GET / HTTP/1.1\r\nHost: a\r\nUpgrade: h2c\r\nConnection: upgrade\r\n\r\n"
+    )
+    assert type(c.next_event()) is Request
+    assert type(c.next_event()) is EndOfMessage
+    c.send(InformationalResponse(status_code=101, headers=[("Upgrade", "h2c")]))
+    with pytest.raises(LocalProtocolError) as excinfo:
+        c.send(InformationalResponse(status_code=101, headers=[("Upgrade", "h2c")]))
+    assert "can't handle event type InformationalResponse" in str(excinfo.value)
+
+    # Accepting a CONNECT request twice
+    c = Connection(SERVER)
+    c.receive_data(
+        b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"
+    )
+    assert type(c.next_event()) is Request
+    assert type(c.next_event()) is EndOfMessage
+    c.send(Response(status_code=200, headers=[]))
+    with pytest.raises(LocalProtocolError):
+        c.send(Response(status_code=200, headers=[]))
+
+    # A peer sends a request after we already started sending an early
+    # response: the failure must surface from next_event() as a
+    # RemoteProtocolError, not a raw AttributeError.
+    c = Connection(SERVER)
+    c.send(Response(status_code=431, headers=[("Content-Length", "5")]))
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
+    with pytest.raises(RemoteProtocolError):
+        c.next_event()
+
+    # A client that received an unsolicited final response, and then
+    # tries to send its request anyway
+    c = Connection(CLIENT)
+    c.receive_data(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+    assert type(c.next_event()) is Response
+    assert type(c.next_event()) is EndOfMessage
+    with pytest.raises(LocalProtocolError):
+        c.send(Request(method="GET", target="/", headers=[("Host", "a")]))
+
+
 # Receive several requests and then client shuts down their side of the
 # connection; we can respond to each
 def test_pipelined_close() -> None:
