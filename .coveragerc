@@ -12,4 +12,6 @@ branch = true
 omit =
   setup.py
 source =
+  .
+source_pkgs =
   h11
