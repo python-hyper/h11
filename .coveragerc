@@ -2,7 +2,18 @@
 show_contexts = true
 skip_covered = false
 
+# [paths]
+# _site-packages-to-src-mapping =
+#   src
+#   */src
+#   *\src
+#   */lib/pypy*/site-packages
+#   */lib/python*/site-packages
+#   *\Lib\site-packages
+
 [report]
+# `fail_under` is set here temporarily until it can be dropped:
+# fail_under = 100
 skip_covered = true
 skip_empty = true
 show_missing = true
@@ -11,8 +22,32 @@ exclude_also =
 
 [run]
 branch = true
+cover_pylib = false
+# NOTE: `disable_warnings` is needed when `pytest-cov` runs in tandem
+# NOTE: with `pytest-xdist`. These warnings are false negative in this
+# NOTE: context.
+#
+# NOTE: It's `coveragepy` that emits the warnings and previously they
+# NOTE: wouldn't get on the radar of `pytest`'s `filterwarnings`
+# NOTE: mechanism. This changed, however, with `pytest >= 8.4`. And
+# NOTE: since we set `filterwarnings = error`, those warnings are being
+# NOTE: raised as exceptions, cascading into `pytest`'s internals and
+# NOTE: causing tracebacks and crashes of the test sessions.
+#
+# Ref:
+# * https://github.com/pytest-dev/pytest-cov/issues/693
+# * https://github.com/pytest-dev/pytest-cov/pull/695
+# * https://github.com/pytest-dev/pytest-cov/pull/696
+# disable_warnings =
+#   module-not-measured
+# https://coverage.rtfd.io/en/latest/contexts.html#dynamic-contexts
+# dynamic_context = test_function  # conflicts with `pytest-cov` if set here
 omit =
   setup.py
+# parallel = true
+# plugins =
+#   covdefaults
+relative_files = true
 source =
   .
 source_pkgs =
