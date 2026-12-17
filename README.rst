@@ -1,9 +1,9 @@
 h11
 ===
 
-.. image:: https://travis-ci.org/python-hyper/h11.svg?branch=master
-   :target: https://travis-ci.org/python-hyper/h11
-   :alt: Automated test status
+.. image:: https://github.com/python-hyper/h11/actions/workflows/ci.yml/badge.svg
+   :target: https://github.com/python-hyper/h11/actions/workflows/ci.yml
+   :alt: GitHub Actions CI Workflow
 
 .. image:: https://codecov.io/gh/python-hyper/h11/branch/master/graph/badge.svg
    :target: https://codecov.io/gh/python-hyper/h11
