@@ -5,7 +5,8 @@ exclude_lines =
 precision = 1
 
 [run]
-branch=True
-omit=
+branch = true
+omit =
   setup.py
-source=h11
+source =
+  h11
