@@ -8,7 +8,6 @@ skip_empty = true
 show_missing = true
 exclude_also =
   ^\s*@pytest\.mark\.xfail
-precision = 1
 
 [run]
 branch = true
