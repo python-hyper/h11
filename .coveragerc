@@ -14,6 +14,8 @@ skip_covered = false
 [report]
 # `fail_under` is set here temporarily until it can be dropped:
 fail_under = 99.45
+# The total is rounded to this many decimals before the comparison.
+precision = 2
 skip_covered = true
 skip_empty = true
 show_missing = true
