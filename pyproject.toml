@@ -1,3 +1,55 @@
+[build-system]
+requires = [
+  "setuptools >= 61.2",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "h11"
+description = "A pure-Python, bring-your-own-I/O implementation of HTTP/1.1"
+readme = "README.rst"
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: System :: Networking",
+]
+requires-python = ">= 3.8"
+dynamic = [
+  "version",
+]
+
+[[project.authors]]
+name = "Nathaniel J. Smith"
+email = "njs@pobox.com"
+
+[project.urls]
+Homepage = "https://github.com/python-hyper/h11"
+
+[tool.setuptools]
+include-package-data = false  # keep `h11/tests` out of the wheel, as before
+packages = [
+  "h11",
+]
+
+[tool.setuptools.package-data]
+h11 = [
+  "py.typed",
+]
+
+[tool.setuptools.dynamic.version]
+attr = "h11._version.__version__"
+
 [tool.towncrier]
 # Usage:
 # - PRs should drop a file like "issuenumber.feature" in newsfragments
