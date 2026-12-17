@@ -1,4 +1,4 @@
-from typing import cast, List, Type, Union, ValuesView
+from typing import cast, List, Literal, Type, Union, ValuesView
 
 from .._connection import Connection, NEED_DATA, PAUSED
 from .._events import (
@@ -12,11 +12,6 @@ from .._events import (
 )
 from .._state import CLIENT, CLOSED, DONE, MUST_CLOSE, SERVER
 from .._util import Sentinel
-
-try:
-    from typing import Literal
-except ImportError:
-    from typing_extensions import Literal  # type: ignore
 
 
 def get_all_events(conn: Connection) -> List[Event]:
