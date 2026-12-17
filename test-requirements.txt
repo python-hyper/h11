@@ -1,2 +1,3 @@
+covdefaults  # provides conditional pragmas, defaults to requiring full coverage
 pytest
 pytest-cov
