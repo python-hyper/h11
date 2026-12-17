@@ -44,8 +44,6 @@ cover_pylib = false
 #   module-not-measured
 # https://coverage.rtfd.io/en/latest/contexts.html#dynamic-contexts
 # dynamic_context = test_function  # conflicts with `pytest-cov` if set here
-omit =
-  setup.py
 # parallel = true
 plugins =
   covdefaults
