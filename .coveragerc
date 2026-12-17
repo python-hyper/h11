@@ -1,6 +1,5 @@
 [report]
 exclude_also =
-  ^def test_
   ^\s*@pytest\.mark\.xfail
 precision = 1
 
