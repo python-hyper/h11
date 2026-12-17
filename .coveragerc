@@ -1,6 +1,5 @@
 [report]
-exclude_lines =
-  pragma: no cover
+exclude_also =
   ^def test_
 precision = 1
 
