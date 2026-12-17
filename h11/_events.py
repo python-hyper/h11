@@ -166,7 +166,7 @@ class _ResponseBase(Event):
         self.__post_init__()
 
     def __post_init__(self) -> None:
-        pass
+        pass  # pragma: no cover
 
     # This is an unhashable type.
     __hash__ = None  # type: ignore
