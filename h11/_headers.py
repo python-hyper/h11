@@ -14,6 +14,33 @@ except ImportError:
 
 CONTENT_LENGTH_MAX_DIGITS = 20  # allow up to 1 billion TB - 1
 
+# Fields that must not appear in a trailer section: they describe message
+# framing, routing, authentication, request modifiers, response controls,
+# or how to process the payload, so their evaluation is necessary before
+# the content is received. A recipient must ignore (or consider as an
+# error) any such field in a trailer, since processing it as if it were
+# present in the header section might bypass external security filters.
+# https://www.rfc-editor.org/rfc/rfc9110.html#section-6.5.1
+FORBIDDEN_TRAILER_HEADERS = frozenset(
+    [
+        b"authorization",
+        b"cache-control",
+        b"content-encoding",
+        b"content-length",
+        b"content-range",
+        b"content-type",
+        b"expect",
+        b"host",
+        b"max-forwards",
+        b"pragma",
+        b"range",
+        b"te",
+        b"trailer",
+        b"transfer-encoding",
+        b"www-authenticate",
+    ]
+)
+
 
 # Facts
 # -----
@@ -204,6 +231,14 @@ def normalize_and_validate(
         else:
             new_headers.append((raw_name, name, value))
     return Headers(new_headers)
+
+
+def validate_trailer_headers(headers: Headers) -> None:
+    for name, _value in headers:
+        if name in FORBIDDEN_TRAILER_HEADERS:
+            raise LocalProtocolError(
+                "forbidden trailer header: {!r}".format(name)
+            )
 
 
 def get_comma_header(headers: Headers, name: bytes) -> List[bytes]:
