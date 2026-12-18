@@ -1,11 +1,59 @@
-[run]
-branch=True
-source=h11
-omit=
-  setup.py
+[html]
+show_contexts = true
+skip_covered = false
+
+# [paths]
+# _site-packages-to-src-mapping =
+#   src
+#   */src
+#   *\src
+#   */lib/pypy*/site-packages
+#   */lib/python*/site-packages
+#   *\Lib\site-packages
 
 [report]
-exclude_lines =
-  pragma: no cover
-  ^def test_
-precision = 1
+# `fail_under` is set here temporarily until it can be dropped:
+fail_under = 99.80
+# The total is rounded to this many decimals before the comparison.
+precision = 2
+skip_covered = true
+skip_empty = true
+show_missing = true
+# custom excludes extend baselines from coverage + covdefaults
+# for reference, see
+# coverage: https://coverage.readthedocs.io/en/latest/excluding.html#default-exclusions
+# covdefaults: https://github.com/asottile/covdefaults/blob/8d8712c26ad505f1269851a7c8431b8c1fedaa62/covdefaults.py#L86-L105
+exclude_also =
+  ^\s*@pytest\.mark\.xfail
+  ^\s*if _t\.TYPE_CHECKING:
+
+[run]
+branch = true
+cover_pylib = false
+# NOTE: `disable_warnings` is needed when `pytest-cov` runs in tandem
+# NOTE: with `pytest-xdist`. These warnings are false negative in this
+# NOTE: context.
+#
+# NOTE: It's `coveragepy` that emits the warnings and previously they
+# NOTE: wouldn't get on the radar of `pytest`'s `filterwarnings`
+# NOTE: mechanism. This changed, however, with `pytest >= 8.4`. And
+# NOTE: since we set `filterwarnings = error`, those warnings are being
+# NOTE: raised as exceptions, cascading into `pytest`'s internals and
+# NOTE: causing tracebacks and crashes of the test sessions.
+#
+# Ref:
+# * https://github.com/pytest-dev/pytest-cov/issues/693
+# * https://github.com/pytest-dev/pytest-cov/pull/695
+# * https://github.com/pytest-dev/pytest-cov/pull/696
+# disable_warnings =
+#   module-not-measured
+# https://coverage.rtfd.io/en/latest/contexts.html#dynamic-contexts
+# dynamic_context = test_function  # conflicts with `pytest-cov` if set here
+# parallel = true
+plugins =
+  covdefaults
+relative_files = true
+source =
+  .
+source_pkgs =
+  h11

@@ -943,7 +943,7 @@ def test_errors() -> None:
                 headers=[("Host", "example.com")],
                 http_version="1.0",
             )
-        elif role is SERVER:
+        elif role is SERVER:  # pragma: no branch  # it's only one or the other
             good = Response(status_code=200, headers=[])  # type: ignore[assignment]
             bad = Response(status_code=200, headers=[], http_version="1.0")  # type: ignore[assignment]
         # Make sure 'good' actually is good

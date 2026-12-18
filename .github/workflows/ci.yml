@@ -45,8 +45,8 @@ jobs:
       run: |
         tox --parallel auto --notest
     - name: Test with tox
-      run: |
+      run: >-
         tox --parallel 0
+        --
+        --cov-report=xml
     - uses: codecov/codecov-action@v7
-      with:
-        files: ./coverage.xml

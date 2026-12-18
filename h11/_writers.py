@@ -69,10 +69,10 @@ class BodyWriter:
             assert False
 
     def send_data(self, data: bytes, write: Writer) -> None:
-        pass
+        pass  # pragma: no cover
 
     def send_eom(self, headers: Headers, write: Writer) -> None:
-        pass
+        pass  # pragma: no cover
 
 
 #

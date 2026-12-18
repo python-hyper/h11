@@ -166,7 +166,7 @@ class _ResponseBase(Event):
         self.__post_init__()
 
     def __post_init__(self) -> None:
-        pass
+        pass  # pragma: no cover
 
     # This is an unhashable type.
     __hash__ = None  # type: ignore
@@ -345,7 +345,7 @@ class EndOfMessage(Event):
         super().__init__()
         if headers is None:
             headers = Headers([])
-        elif not isinstance(headers, Headers):
+        elif not isinstance(headers, Headers):  # pragma: no branch  # Headers
             headers = normalize_and_validate(headers, _parsed=_parsed)
 
         object.__setattr__(self, "headers", headers)
