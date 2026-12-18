@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import List, Tuple, Union
 
 from ._abnf import method, request_target
-from ._headers import Headers, normalize_and_validate
+from ._headers import Headers, normalize_and_validate, validate_trailer_headers
 from ._util import bytesify, LocalProtocolError, validate
 
 # Everything in __all__ gets re-exported as part of the h11 public API.
@@ -307,11 +307,6 @@ class Data(Event):
     __hash__ = None  # type: ignore
 
 
-# XX FIXME: "A recipient MUST ignore (or consider as an error) any fields that
-# are forbidden to be sent in a trailer, since processing them as if they were
-# present in the header section might bypass external security filters."
-# https://svn.tools.ietf.org/svn/wg/httpbis/specs/rfc7230.html#chunked.trailer.part
-# Unfortunately, the list of forbidden fields is long and vague :-/
 @dataclass(init=False, frozen=True)
 class EndOfMessage(Event):
     """The end of an HTTP message.
@@ -347,6 +342,7 @@ class EndOfMessage(Event):
             headers = Headers([])
         elif not isinstance(headers, Headers):
             headers = normalize_and_validate(headers, _parsed=_parsed)
+        validate_trailer_headers(headers)
 
         object.__setattr__(self, "headers", headers)
 
