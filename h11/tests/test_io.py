@@ -1,7 +1,9 @@
+import time
 from typing import Any, Callable, Generator, List
 
 import pytest
 
+from .._connection import Connection
 from .._events import (
     Data,
     EndOfMessage,
@@ -20,7 +22,7 @@ from .._readers import (
 )
 from .._receivebuffer import ReceiveBuffer
 from .._state import CLIENT, IDLE, SEND_RESPONSE, SERVER
-from .._util import LocalProtocolError
+from .._util import LocalProtocolError, RemoteProtocolError
 from .._writers import (
     ChunkedWriter,
     ContentLengthWriter,
@@ -581,3 +583,80 @@ def test_host_comes_first() -> None:
         normalize_and_validate([("foo", "bar"), ("Host", "example.com")]),
         b"Host: example.com\r\nfoo: bar\r\n\r\n",
     )
+
+
+def test_chunk_ext_rejects_bare_cr_and_nul() -> None:
+    for payload in (
+        b"1;foo\rbar\r\na\r\n0\r\n\r\n",
+        b"1;\r\r\na\r\n0\r\n\r\n",
+        b"1;foo\x00bar\r\na\r\n0\r\n\r\n",
+    ):
+        t_body_reader(ChunkedReader, payload, [LocalProtocolError])
+
+        conn = Connection(SERVER)
+        conn.receive_data(
+            b"POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"
+        )
+        assert isinstance(conn.next_event(), Request)
+        conn.receive_data(payload)
+        with pytest.raises(RemoteProtocolError):
+            conn.next_event()
+
+
+def test_chunk_ext_with_trailing_whitespace() -> None:
+    t_body_reader(
+        ChunkedReader,
+        b"5;foo=bar  \r\nxxxxx\r\n0\r\n\r\n",
+        [Data(data=b"xxxxx"), EndOfMessage()],
+    )
+    t_body_reader(
+        ChunkedReader,
+        b"5   \t \r\nxxxxx\r\n0\r\n\r\n",
+        [Data(data=b"xxxxx"), EndOfMessage()],
+    )
+
+
+def test_empty_header_values() -> None:
+    tr(
+        READERS[CLIENT, IDLE],
+        b"GET / HTTP/1.1\r\nHost: a\r\nX-Empty:\r\nX-Ws:   \t \r\n\r\n",
+        Request(
+            method="GET",
+            target="/",
+            headers=[("host", "a"), ("x-empty", ""), ("x-ws", "")],
+        ),
+    )
+
+
+def test_header_and_chunk_regex_linear_time() -> None:
+    # Request header with 16 KB of spaces before NUL
+    conn = Connection(SERVER)
+    conn.receive_data(b"GET / HTTP/1.1\r\nX:" + b" " * 16000 + b"\x00\r\n\r\n")
+    start = time.monotonic()
+    with pytest.raises(RemoteProtocolError):
+        conn.next_event()
+    assert time.monotonic() - start < 0.5
+
+    # Chunked trailer header with 16 KB of spaces before NUL
+    conn = Connection(SERVER)
+    conn.receive_data(
+        b"POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"
+    )
+    assert isinstance(conn.next_event(), Request)
+    conn.receive_data(b"0\r\nX:" + b" " * 16000 + b"\x00\r\n\r\n")
+    start = time.monotonic()
+    with pytest.raises(RemoteProtocolError):
+        conn.next_event()
+    assert time.monotonic() - start < 0.5
+
+    # Chunk header with 16 KB of spaces after semicolon before bare LF
+    conn = Connection(SERVER)
+    conn.receive_data(
+        b"POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"
+    )
+    assert isinstance(conn.next_event(), Request)
+    conn.receive_data(b"1;" + b" " * 16000 + b"\n\r\n")
+    start = time.monotonic()
+    with pytest.raises(RemoteProtocolError):
+        conn.next_event()
+    assert time.monotonic() - start < 0.5

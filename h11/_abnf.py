@@ -54,7 +54,7 @@ field_name = token
 vchar = r"[\x21-\x7e]"
 vchar_or_obs_text = r"[^\x00\s]"
 field_vchar = vchar_or_obs_text
-field_content = r"{field_vchar}+(?:[ \t]+{field_vchar}+)*".format(**globals())
+field_content = r"{field_vchar}(?:[^\x00\r\n\v\f]*{field_vchar})?".format(**globals())
 
 # We handle obs-fold at a different level, and our fixed-up field_content
 # already grows to swallow the whole value, so ? instead of *
@@ -65,7 +65,7 @@ header_field = (
     r"(?P<field_name>{field_name})"
     r":"
     r"{OWS}"
-    r"(?P<field_value>{field_value})"
+    r"(?P<field_value>{field_content}|(?=\Z))"
     r"{OWS}".format(**globals())
 )
 
@@ -121,11 +121,11 @@ chunk_size = r"({HEXDIG}){{1,20}}".format(**globals())
 #     chunk-ext      = *( ";" chunk-ext-name [ "=" chunk-ext-val ] )
 #
 # but we aren't parsing the things so we don't really care.
-chunk_ext = r";.*"
+chunk_ext = r";[^\x00\r\n]*"
 chunk_header = (
     r"(?P<chunk_size>{chunk_size})"
-    r"(?P<chunk_ext>{chunk_ext})?"
-    r"{OWS}\r\n".format(
+    r"(?:(?P<chunk_ext>{chunk_ext})|{OWS})"
+    r"\r\n".format(
         **globals()
     )  # Even though the specification does not allow for extra whitespaces,
     # we are lenient with trailing whitespaces because some servers on the wild use it.
