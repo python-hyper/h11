@@ -6,6 +6,16 @@ import pytest
 from .._receivebuffer import ReceiveBuffer
 
 
+@pytest.mark.parametrize("count", [-4, -3, -1, 0, 1, 3, 4])
+def test_extract_at_most_slice_bounds(count: int) -> None:
+    buf = ReceiveBuffer()
+    data = b"abc"
+    buf += data
+    expected = data[:count]
+    assert buf.maybe_extract_at_most(count) == (expected or None)
+    assert bytes(buf) == data[count:]
+
+
 def test_receivebuffer() -> None:
     b = ReceiveBuffer()
     assert not b
