@@ -78,8 +78,9 @@ class ReceiveBuffer:
         """
         Extract a fixed number of bytes from the buffer.
         """
-        out = self._data[:count]
-        if not out:
+        if count < 0:
+            count += len(self._data)
+        if count <= 0 or not self._data:
             return None
 
         return self._extract(count)
