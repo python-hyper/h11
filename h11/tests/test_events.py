@@ -146,3 +146,44 @@ def test_header_casing() -> None:
         (b"Host", b"example.org"),
         (b"Connection", b"keep-alive"),
     ]
+
+
+@pytest.mark.parametrize(
+    "headers,http_version",
+    [
+        # Empty or whitespace-only Host, at any version
+        ([("Host", "")], "1.1"),
+        ([("Host", "")], "1.0"),
+        ([("Host", " \t ")], "1.1"),
+        # Whitespace, control characters, and DEL inside Host
+        ([("Host", "a b")], "1.1"),
+        ([("Host", "a\x01b")], "1.1"),
+        ([("Host", "a\x7fb")], "1.1"),
+        # Missing Host at versions after 1.1
+        ([("a", "b")], "1.2"),
+        ([("a", "b")], "2.0"),
+        ([("a", "b")], "9.9"),
+    ],
+)
+def test_request_invalid_host(headers, http_version) -> None:  # type: ignore[no-untyped-def]
+    with pytest.raises(LocalProtocolError):
+        Request(
+            method="GET", target="/", headers=headers, http_version=http_version
+        )
+
+
+@pytest.mark.parametrize(
+    "headers,http_version",
+    [
+        ([("Host", "example.com")], "1.1"),
+        ([("Host", "example.com:8080")], "1.1"),
+        ([("Host", "[::1]:8080")], "1.1"),
+        ([("Host", "example.com")], "1.2"),
+        ([("a", "b")], "1.0"),
+    ],
+)
+def test_request_valid_host(headers, http_version) -> None:  # type: ignore[no-untyped-def]
+    req = Request(
+        method="GET", target="/", headers=headers, http_version=http_version
+    )
+    assert req.http_version == http_version.encode("ascii")

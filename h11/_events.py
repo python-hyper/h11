@@ -27,6 +27,11 @@ __all__ = [
 
 method_re = re.compile(method.encode("ascii"))
 request_target_re = re.compile(request_target.encode("ascii"))
+# A Host field-value is "uri-host [ ':' port ]" (RFC 9110, Section 7.2),
+# which contains no whitespace, control characters, DEL, or non-ASCII
+# bytes, and is never empty. This deliberately does not parse uri-host
+# or port in full; it only rejects values that cannot be a valid Host.
+host_re = re.compile(rb"[\x21-\x7e]+")
 
 
 class Event(ABC):
@@ -108,15 +113,17 @@ class Request(Event):
         # HTTP/1.1 request message that lacks a Host header field and to any
         # request message that contains more than one Host header field or a
         # Host header field with an invalid field-value."
-        # -- https://tools.ietf.org/html/rfc7230#section-5.4
-        host_count = 0
-        for name, value in self.headers:
-            if name == b"host":
-                host_count += 1
-        if self.http_version == b"1.1" and host_count == 0:
-            raise LocalProtocolError("Missing mandatory Host: header")
-        if host_count > 1:
+        # -- RFC 9112, Section 3.2 (see also RFC 9110, Section 7.2)
+        # Versions after 1.1 are treated the same way: a request that
+        # claims to be HTTP/1.2 or later does not get to skip the Host
+        # requirement that already applies to HTTP/1.1.
+        host_values = [value for name, value in self.headers if name == b"host"]
+        if len(host_values) > 1:
             raise LocalProtocolError("Found multiple Host: headers")
+        if host_values:
+            validate(host_re, host_values[0], "Invalid Host: header")
+        elif self.http_version >= b"1.1":
+            raise LocalProtocolError("Missing mandatory Host: header")
 
         validate(method_re, self.method, "Illegal method characters")
         validate(request_target_re, self.target, "Illegal target characters")

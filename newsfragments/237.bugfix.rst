@@ -1,0 +1,3 @@
+Reject requests with an empty or invalid ``Host`` header, and reject a
+missing ``Host`` header for HTTP/1.1 and later versions, as required by
+RFC 9112 Section 3.2.
