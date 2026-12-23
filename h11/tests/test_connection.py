@@ -1118,3 +1118,45 @@ def test_special_exceptions_for_lost_connection_in_message_body() -> None:
     with pytest.raises(RemoteProtocolError) as excinfo:
         c.next_event()
     assert "incomplete chunked read" in str(excinfo.value)
+
+
+def test_rejected_switch_request_does_not_pollute_state() -> None:
+    # CONNECT request rejected in DONE must not record _SWITCH_CONNECT
+    c = Connection(CLIENT)
+    c.send(Request(method="GET", target="/", headers=[("Host", "example.com")]))
+    c.send(EndOfMessage())
+
+    with pytest.raises(LocalProtocolError, match="state=DONE"):
+        c.send(
+            Request(
+                method="CONNECT",
+                target="example.com:443",
+                headers=[("Host", "example.com:443")],
+            )
+        )
+
+    assert not c._cstate.pending_switch_proposals
+    c.receive_data(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
+    assert type(c.next_event()) is Response
+    assert c.their_state is SEND_BODY
+    assert c.next_event() == Data(data=b"hello")
+    assert c.next_event() == EndOfMessage()
+
+    # Upgrade request rejected in DONE must not record _SWITCH_UPGRADE
+    c = Connection(CLIENT)
+    c.send(Request(method="GET", target="/", headers=[("Host", "example.com")]))
+    c.send(EndOfMessage())
+
+    with pytest.raises(LocalProtocolError, match="state=DONE"):
+        c.send(
+            Request(
+                method="GET",
+                target="/",
+                headers=[("Host", "example.com"), ("Upgrade", "websocket")],
+            )
+        )
+
+    assert not c._cstate.pending_switch_proposals
+    c.receive_data(b"HTTP/1.1 101 Switching Protocols\r\n\r\n")
+    with pytest.raises(RemoteProtocolError):
+        c.next_event()
