@@ -286,9 +286,9 @@ class ConnectionState:
                     "Received server _SWITCH_UPGRADE event without a pending proposal"
                 )
             _event_type = (event_type, server_switch_event)
+        self._fire_event_triggered_transitions(role, _event_type)
         if server_switch_event is None and _event_type is Response:
             self.pending_switch_proposals = set()
-        self._fire_event_triggered_transitions(role, _event_type)
         # Special case: the server state does get to see Request
         # events.
         if _event_type is Request:

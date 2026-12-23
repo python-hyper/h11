@@ -269,3 +269,17 @@ def test_server_request_is_illegal() -> None:
     cs = ConnectionState()
     with pytest.raises(LocalProtocolError):
         cs.process_event(SERVER, Request)
+
+
+def test_illegal_response_does_not_clear_pending_switch_proposals() -> None:
+    cs = ConnectionState()
+    cs.process_client_switch_proposal(_SWITCH_UPGRADE)
+    cs.process_event(CLIENT, Request)
+    cs.process_event(CLIENT, EndOfMessage)
+    assert cs.states == {CLIENT: MIGHT_SWITCH_PROTOCOL, SERVER: SEND_RESPONSE}
+
+    with pytest.raises(LocalProtocolError):
+        cs.process_event(CLIENT, Response)
+
+    assert cs.pending_switch_proposals == {_SWITCH_UPGRADE}
+    assert cs.states == {CLIENT: MIGHT_SWITCH_PROTOCOL, SERVER: SEND_RESPONSE}
