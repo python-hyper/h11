@@ -472,6 +472,43 @@ def test_ChunkedReader() -> None:
     t_body_reader(ChunkedReader, b"3\r\nxxx\r_1a\r\n", [LocalProtocolError])
     t_body_reader(ChunkedReader, b"3\r\nxxx_\n1a\r\n", [LocalProtocolError])
 
+    # Fields that describe message framing, routing, authentication,
+    # request modifiers, response controls, or how to process the payload
+    # are forbidden in trailers (RFC 9110 section 6.5.1); processing them
+    # as if they were in the header section might bypass security filters.
+    for forbidden in [
+        b"Authorization",
+        b"Cache-Control",
+        b"Content-Encoding",
+        b"Content-Length",
+        b"Content-Range",
+        b"Content-Type",
+        b"Expect",
+        b"Host",
+        b"Max-Forwards",
+        b"Pragma",
+        b"Range",
+        b"TE",
+        b"Trailer",
+        b"Transfer-Encoding",
+        b"WWW-Authenticate",
+    ]:
+        # Use values that are otherwise valid for these fields, so the
+        # rejection is specifically because they appear in a trailer.
+        value = {
+            b"Content-Length": b"5",
+            b"Transfer-Encoding": b"chunked",
+        }.get(forbidden, b"value")
+        t_body_reader(
+            ChunkedReader,
+            b"0\r\n" + forbidden + b": " + value + b"\r\n\r\n",
+            [LocalProtocolError],
+        )
+        # Case-insensitive, and also rejected when constructing an
+        # EndOfMessage to send.
+        with pytest.raises(LocalProtocolError):
+            EndOfMessage(headers=[(forbidden.lower(), value)])
+
 
 def test_ContentLengthWriter() -> None:
     w = ContentLengthWriter(5)

@@ -1,0 +1,1 @@
+Trailer fields forbidden by RFC 9110 section 6.5.1 (such as ``Host``, ``Content-Length``, ``Transfer-Encoding`` and ``Authorization``) are now rejected with a protocol error instead of being passed to the application.
