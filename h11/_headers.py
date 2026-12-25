@@ -236,9 +236,7 @@ def normalize_and_validate(
 def validate_trailer_headers(headers: Headers) -> None:
     for name, _value in headers:
         if name in FORBIDDEN_TRAILER_HEADERS:
-            raise LocalProtocolError(
-                "forbidden trailer header: {!r}".format(name)
-            )
+            raise LocalProtocolError("forbidden trailer header: {!r}".format(name))
 
 
 def get_comma_header(headers: Headers, name: bytes) -> List[bytes]:
