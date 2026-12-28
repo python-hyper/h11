@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import ANY
 
 from .._events import Request
 from .._headers import (
@@ -92,6 +93,19 @@ def test_normalize_and_validate() -> None:
             [("Transfer-Encoding", "chunked"), ("Transfer-Encoding", "gzip")]
         )
     assert excinfo.value.error_status_hint == 501  # Not Implemented
+
+
+def test_headers_equality_with_non_iterable() -> None:
+    headers = Headers([])
+    assert (headers == None) is False  # noqa: E711
+    assert headers == ANY
+
+    class Broken:
+        def __iter__(self):
+            raise TypeError("broken iterator")
+
+    with pytest.raises(TypeError, match="broken iterator"):
+        headers == Broken()
 
 
 def test_get_set_comma_header() -> None:
