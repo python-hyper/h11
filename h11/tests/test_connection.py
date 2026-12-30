@@ -870,6 +870,36 @@ def test_illegal_tuple_events_raise_protocol_errors() -> None:
         c.send(Request(method="GET", target="/", headers=[("Host", "a")]))
 
 
+def test_request_arriving_in_error_state_raises_remote_protocol_error() -> None:
+    # A request that arrives while our own (SERVER) state is ERROR is
+    # another illegal transition involving the tuple event type
+    # (Request, CLIENT): it used to escape as a raw AttributeError when
+    # the error message was formatted, instead of RemoteProtocolError.
+
+    # After send_failed()
+    c = Connection(SERVER)
+    c.send_failed()
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
+    with pytest.raises(RemoteProtocolError) as excinfo:
+        c.next_event()
+    assert (
+        "can't handle event type Request when role=SERVER and state=ERROR"
+        in str(excinfo.value)
+    )
+
+    # After our own invalid send raised LocalProtocolError
+    c = Connection(SERVER)
+    with pytest.raises(LocalProtocolError):
+        c.send(Data(data=b"x"))
+    c.receive_data(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
+    with pytest.raises(RemoteProtocolError) as excinfo:
+        c.next_event()
+    assert (
+        "can't handle event type Request when role=SERVER and state=ERROR"
+        in str(excinfo.value)
+    )
+
+
 # Receive several requests and then client shuts down their side of the
 # connection; we can respond to each
 def test_pipelined_close() -> None:
