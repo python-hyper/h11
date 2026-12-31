@@ -1,0 +1,1 @@
+Allowed vertical tab and form-feed characters in header values, as specified by the WHATWG Fetch standard.

@@ -52,7 +52,7 @@ field_name = token
 # We still don't allow NUL or whitespace, because those are often treated as
 # meta-characters and letting them through can lead to nasty issues like SSRF.
 vchar = r"[\x21-\x7e]"
-vchar_or_obs_text = r"[^\x00\s]"
+vchar_or_obs_text = r"[^\x00\t\n\r ]"
 field_vchar = vchar_or_obs_text
 field_content = r"{field_vchar}+(?:[ \t]+{field_vchar}+)*".format(**globals())
 

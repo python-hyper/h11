@@ -15,6 +15,10 @@ def test_normalize_and_validate() -> None:
     assert normalize_and_validate([("foo", "bar")]) == [(b"foo", b"bar")]
     assert normalize_and_validate([(b"foo", b"bar")]) == [(b"foo", b"bar")]
 
+    # The Fetch standard permits vertical tab and form-feed in field values.
+    assert normalize_and_validate([("foo", b"a\vb")]) == [(b"foo", b"a\vb")]
+    assert normalize_and_validate([("foo", b"a\fb")]) == [(b"foo", b"a\fb")]
+
     # no leading/trailing whitespace in names
     with pytest.raises(LocalProtocolError):
         normalize_and_validate([(b"foo ", "bar")])
