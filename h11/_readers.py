@@ -146,62 +146,96 @@ chunk_header_re = re.compile(chunk_header.encode("ascii"))
 
 
 class ChunkedReader:
+    _max_event_size = 65536
+
     def __init__(self) -> None:
         self._bytes_in_chunk = 0
         # After reading a chunk, we have to throw away the trailing \r\n.
         # This tracks the bytes that we need to match and throw away.
         self._bytes_to_discard = b""
         self._reading_trailer = False
+        self._pending_error: Optional[LocalProtocolError] = None
 
     def __call__(self, buf: ReceiveBuffer) -> Union[Data, EndOfMessage, None]:
+        if self._pending_error is not None:
+            raise self._pending_error
         if self._reading_trailer:
             lines = buf.maybe_extract_lines()
             if lines is None:
                 return None
             return EndOfMessage(headers=list(_decode_header_lines(lines)))
-        if self._bytes_to_discard:
-            data = buf.maybe_extract_at_most(len(self._bytes_to_discard))
-            if data is None:
+        data = bytearray()
+        chunk_start = False
+        chunk_end = False
+
+        def data_event() -> Optional[Data]:
+            if not data:
                 return None
-            if data != self._bytes_to_discard[: len(data)]:
-                raise LocalProtocolError(
-                    f"malformed chunk footer: {data!r} (expected {self._bytes_to_discard!r})"
-                )
-            self._bytes_to_discard = self._bytes_to_discard[len(data) :]
+            return Data(data=bytes(data), chunk_start=chunk_start, chunk_end=chunk_end)
+
+        while len(data) < self._max_event_size:
             if self._bytes_to_discard:
-                return None
-            # else, fall through and read some more
-        assert self._bytes_to_discard == b""
-        if self._bytes_in_chunk == 0:
-            # We need to refill our chunk count
-            chunk_header = buf.maybe_extract_next_line()
-            if chunk_header is None:
-                return None
-            matches = validate(
-                chunk_header_re,
-                chunk_header,
-                "illegal chunk header: {!r}",
-                chunk_header,
-            )
-            # XX FIXME: we discard chunk extensions. Does anyone care?
-            self._bytes_in_chunk = int(matches["chunk_size"], base=16)
+                footer = buf.maybe_extract_at_most(len(self._bytes_to_discard))
+                if footer is None:
+                    return data_event()
+                if footer != self._bytes_to_discard[: len(footer)]:
+                    error = LocalProtocolError(
+                        f"malformed chunk footer: {footer!r} "
+                        f"(expected {self._bytes_to_discard!r})"
+                    )
+                    if data:
+                        self._pending_error = error
+                        return data_event()
+                    raise error
+                self._bytes_to_discard = self._bytes_to_discard[len(footer) :]
+                if self._bytes_to_discard:
+                    return data_event()
+                # else, fall through and read some more
+            assert self._bytes_to_discard == b""
             if self._bytes_in_chunk == 0:
-                self._reading_trailer = True
-                return self(buf)
-            chunk_start = True
-        else:
-            chunk_start = False
-        assert self._bytes_in_chunk > 0
-        data = buf.maybe_extract_at_most(self._bytes_in_chunk)
-        if data is None:
-            return None
-        self._bytes_in_chunk -= len(data)
-        if self._bytes_in_chunk == 0:
-            self._bytes_to_discard = b"\r\n"
-            chunk_end = True
-        else:
-            chunk_end = False
-        return Data(data=data, chunk_start=chunk_start, chunk_end=chunk_end)
+                # We need to refill our chunk count
+                chunk_header = buf.maybe_extract_next_line()
+                if chunk_header is None:
+                    return data_event()
+                try:
+                    matches = validate(
+                        chunk_header_re,
+                        chunk_header,
+                        "illegal chunk header: {!r}",
+                        chunk_header,
+                    )
+                except LocalProtocolError as error:
+                    if data:
+                        self._pending_error = error
+                        return data_event()
+                    raise
+                # XX FIXME: we discard chunk extensions. Does anyone care?
+                self._bytes_in_chunk = int(matches["chunk_size"], base=16)
+                if self._bytes_in_chunk == 0:
+                    self._reading_trailer = True
+                    event = data_event()
+                    return event if event is not None else self(buf)
+                current_chunk_start = True
+            else:
+                current_chunk_start = False
+            assert self._bytes_in_chunk > 0
+            chunk_data = buf.maybe_extract_at_most(
+                min(self._bytes_in_chunk, self._max_event_size - len(data))
+            )
+            if chunk_data is None:
+                return data_event()
+            if not data:
+                chunk_start = current_chunk_start
+            data.extend(chunk_data)
+            self._bytes_in_chunk -= len(chunk_data)
+            if self._bytes_in_chunk == 0:
+                self._bytes_to_discard = b"\r\n"
+                chunk_end = True
+            else:
+                chunk_end = False
+        event = data_event()
+        assert event is not None
+        return event
 
     def read_eof(self) -> NoReturn:
         raise RemoteProtocolError(
