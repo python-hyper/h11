@@ -473,6 +473,37 @@ def test_ChunkedReader() -> None:
     t_body_reader(ChunkedReader, b"3\r\nxxx_\n1a\r\n", [LocalProtocolError])
 
 
+def test_ChunkedReader_coalesces_buffered_chunks() -> None:
+    reader = ChunkedReader()
+    buf = makebuf(b"1\r\na\r\n" * 8 + b"0\r\n\r\n")
+
+    assert reader(buf) == Data(data=b"a" * 8, chunk_start=True, chunk_end=True)
+    assert reader(buf) == EndOfMessage()
+
+
+def test_ChunkedReader_limits_coalesced_data_size() -> None:
+    reader = ChunkedReader()
+    chunk_count = reader._max_event_size + 1
+    buf = makebuf(b"1\r\na\r\n" * chunk_count + b"0\r\n\r\n")
+
+    assert reader(buf) == Data(
+        data=b"a" * reader._max_event_size,
+        chunk_start=True,
+        chunk_end=True,
+    )
+    assert reader(buf) == Data(data=b"a", chunk_start=True, chunk_end=True)
+    assert reader(buf) == EndOfMessage()
+
+
+def test_ChunkedReader_returns_data_before_invalid_following_header() -> None:
+    reader = ChunkedReader()
+    buf = makebuf(b"1\r\na\r\ninvalid\r\n")
+
+    assert reader(buf) == Data(data=b"a", chunk_start=True, chunk_end=True)
+    with pytest.raises(LocalProtocolError, match="illegal chunk header"):
+        reader(buf)
+
+
 def test_ContentLengthWriter() -> None:
     w = ContentLengthWriter(5)
     assert dowrite(w, Data(data=b"123")) == b"123"
